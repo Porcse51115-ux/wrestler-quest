@@ -8,7 +8,7 @@ const KEY = 'wrestlerQuest.v1';
 function defaults() {
   return {
     name: '', hero: { c: 0, g: 1 }, xp: 0, streak: 0, bestStreak: 0, last: '',
-    done: {}, practiced: {}, perfectDays: {}, badges: {}, skills: {}, skillXp: {}, mantra: 'GO FIRST!',
+    done: {}, practiced: {}, perfectDays: {}, badges: {}, skills: {}, skillXp: {}, mute: false, mantra: 'GO FIRST!',
     stats: { quests: 0, go: 0, respect: 0, boss: 0, perfect: 0, loadouts: 0, sessions: 0, dummy: 0, bestReact: null, bestKm: 0, bestRespawn: null }
   };
 }
@@ -293,6 +293,7 @@ GAMES.whistle = function (body, done) {
   const times = [];
   let state = 'idle', t0 = 0, wt = null, round = 0;
   function start() {
+    unlockAudio();
     body.textContent = '';
     const label = h('div', { class: 'round' });
     const padTxt = h('div', { class: 'pad-t' });
@@ -301,14 +302,16 @@ GAMES.whistle = function (body, done) {
     egg.innerHTML = EGG_SVG;
     const pad = h('button', { class: 'pad', type: 'button' }, egg, padTxt, sub);
     body.append(label, pad);
+    const snd = btn(S.mute ? 'Sound: off' : 'Sound: on', () => { S.mute = !S.mute; save(); snd.textContent = S.mute ? 'Sound: off' : 'Sound: on'; }, 'ghost');
+    body.append(snd);
     function setPad(cls, t, s) { pad.className = 'pad ' + cls; padTxt.textContent = t; sub.textContent = s || ''; }
     function next(retry) {
       if (!retry) round++;
       state = 'wait';
       egg.classList.remove('fly');
       label.textContent = 'Round ' + round + ' of 3';
-      setPad('wait', 'Wait for the whistle', 'Tap the second it turns green');
-      wt = later(() => { state = 'go'; t0 = performance.now(); setPad('go', 'GO!', 'Tap now!'); }, 1200 + Math.random() * 2600);
+      setPad('wait', 'Wait for the whistle', 'Tap the second you hear it or see green');
+      wt = later(() => { state = 'go'; t0 = performance.now(); setPad('go', 'GO!', 'Tap now!'); if (!S.mute) whistleSound(); }, 1200 + Math.random() * 2600);
     }
     function tap() {
       if (state === 'wait') {
@@ -340,7 +343,7 @@ GAMES.whistle = function (body, done) {
     checkBadges(); save();
     done({ headline: 'Egg Launch done', lines: ['Your times: ' + times.map(t => t + ' ms').join(', '), 'Your best egg flew ' + km + ' km.', rec, 'Going first starts with a fast start.'] });
   }
-  intro(body, 'Egg Launch', 'One tap and your egg rockets into space. Wait for the screen to turn green, then tap as fast as you can. Faster tap, higher egg. Do it 3 times. Tapping early does not count, so wait for the whistle.', start);
+  intro(body, 'Egg Launch', 'One tap and your egg rockets into space. Wait for the whistle. When you hear it and the screen turns green, tap as fast as you can. Faster tap, higher egg. Do it 3 times. Tapping early does not count, so wait for the whistle.', start);
 };
 
 GAMES.powerbar = function (body, done, opts) {
@@ -779,6 +782,19 @@ function beep(freq, ms) {
     o.frequency.value = freq || 880; g.gain.value = 0.12;
     o.connect(g); g.connect(actx.destination);
     o.start(); o.stop(actx.currentTime + (ms || 150) / 1000);
+  } catch (e) { /* ignore */ }
+}
+function whistleSound() {
+  try {
+    if (!actx) return;
+    const t = actx.currentTime;
+    const o = actx.createOscillator(), lfo = actx.createOscillator(), depth = actx.createGain(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.value = 2700;
+    lfo.frequency.value = 38; depth.gain.value = 140;
+    lfo.connect(depth); depth.connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    o.connect(g); g.connect(actx.destination);
+    o.start(t); lfo.start(t); o.stop(t + 0.5); lfo.stop(t + 0.5);
   } catch (e) { /* ignore */ }
 }
 let wake = null;
