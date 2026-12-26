@@ -80,6 +80,17 @@ const SESSIONS = [
     { t: 'Pressure clock', kind: 'timer', secs: 30, say: 'Pick one move your coach taught. How many clean reps in 30 seconds? Remember it and beat it next time.' },
     { t: 'Respawn starts', kind: 'reps', count: 5, cue: 'Breathe out, hands up, NEXT', say: 'Start on your knees. At the buzzer, pop up to your stance and go first to the dummy.' },
     { t: 'Cool-down', kind: 'timer', secs: 60, say: 'Easy stretch and slow breathing.' }
+  ] },
+
+  { id: 'dummy2', title: 'Dummy session 2', min: 15, blurb: 'A different mix: whistle starts, fake-outs and stand-up races. Starting fast, staying calm.', steps: [
+    { t: 'Warm-up', kind: 'timer', secs: 120, say: 'Jumping jacks, high knees, bear crawl. Soft mat only. Dad stays in the room.' },
+    { t: 'Egg Launch dash', kind: 'reps', count: 5, cue: 'Whistle, GO', say: 'Dad blows the whistle at a surprise moment. Burst to the dummy and touch it. Faster tap, higher egg.' },
+    { t: 'Fake-out listening', kind: 'reps', count: 6, cue: 'Real GO only', say: 'Dad mixes real GOs with trick words like GOAT and NO. Only move on a real GO, then go all the way.' },
+    { t: 'Stand-up races', kind: 'reps', count: 6, cue: 'Pop up, go first', say: 'Start sitting, on knees, or belly-down. At GO, pop up and be first to the dummy.' },
+    { t: 'Beat the Boss', kind: 'reps', count: 3, cue: 'Fast and clean', say: 'Dad calls a number from 1 to 5. Do that many quick bursts, back to stance each time. Beat the Boss clock.' },
+    { t: 'Mantra start', kind: 'reps', count: 3, cue: 'Say it, then go', say: 'Say your mantra out loud, then go first to the dummy before the last word fades.' },
+    { t: 'Calm hold', kind: 'timer', secs: 30, say: 'Use a position your coach taught. Hold steady while Dad counts to 10. Slow breaths out. Keep it gentle.' },
+    { t: 'Cool-down', kind: 'timer', secs: 60, say: 'Easy stretch and slow breathing.' }
   ] }
 ];
 
@@ -90,7 +101,7 @@ const TODAY_PLAN = [
   { day: 'Tuesday', title: 'Home session', note: 'Stance, signals, one skill, then a game.', sessions: ['home20'] },
   { day: 'Wednesday', title: 'Team practice day', note: 'Team practice comes first. If he still has energy, a short stance session is a nice extra.', sessions: ['stance10'] },
   { day: 'Thursday', title: 'Strength and games', note: 'Bodyweight circuit, then a conditioning game.', sessions: ['strength'] },
-  { day: 'Friday', title: 'Home session', note: 'Reaction games, shots and stand-ups. Add a dummy session if he feels good.', sessions: ['home20', 'dummy'] },
+  { day: 'Friday', title: 'Home session', note: 'Reaction games, shots and stand-ups. Add a dummy session if he feels good. Two different ones, so it stays fresh.', sessions: ['home20', 'dummy', 'dummy2'] },
   { day: 'Saturday', title: 'Match day or fun day', note: 'Match or tournament today? Run the Match Day loadout. Otherwise a short endurance session, then do something active and fun.', sessions: ['weekendAM'] }
 ];
 
@@ -162,6 +173,8 @@ const LIBRARY = [
     ['Stand-up', 'From base, step one foot up, post and rise to stance, pulling the partner\'s wrist off his waist. Solo first, then with a partner.', 'Foot up, hand off, face him'],
     ['Switch', 'After a sit-out, hook the partner\'s arm and turn into him to land on top.', 'Sit out, turn in'],
     ['Keep moving', 'Never sit still on the bottom. Stay active and keep working to get out.', 'Always moving'],
+    ['Stand-up race', 'From base, use the stand-up his coach taught to get to his feet and into stance before Dad counts to 5. Dad only counts and watches, with no pushing or holding. Solo first. Beat the last time.', 'UP and into stance'],
+    ['Belly and back resets', 'Start on his belly or his back on a soft mat. At GO, get to base and up to stance using what his coach taught. Say UP out loud. Dad claps when his hands are up. Ask his coach to show the best ways out first.', 'UP, hands up, stance'],
     ['Top: starting position', 'Kneel beside and slightly behind the partner, one hand on the elbow, one on the belly button.', 'Stay behind his hips'],
     ['Top: tight waist', 'Wrap both arms around the waist and keep the chest on his back.', 'Chest on back'],
     ['Top: return to the mat', 'Keep the partner down when he tries to stand.', 'Hips down']
@@ -201,7 +214,13 @@ const LIBRARY = [
     ['Dummy Dash', 'Start 3 big steps back. When Dad says GO, touch the dummy within 3 seconds. Reset and repeat 5 times.', 'GO FIRST'],
     ['Burst rounds', 'All out on the dummy for 10 seconds, rest 20 seconds, 4 rounds.', 'Go first, go big'],
     ['Pressure clock', '30 seconds. One coach-taught move, as many clean reps as he can. Beat last time.', 'Clean beats fast'],
-    ['Respawn starts', 'Start on his knees. At the buzzer, pop up to stance and go first to the dummy. Run the reset every time something goes wrong.', 'Breathe out, hands up, NEXT']
+    ['Respawn starts', 'Start on his knees. At the buzzer, pop up to stance and go first to the dummy. Run the reset every time something goes wrong.', 'Breathe out, hands up, NEXT'],
+    ['Egg Launch dash', 'Dad blows a whistle or says GO at a surprise moment. He bursts to the dummy and touches it as fast as he can. Faster tap, higher egg. Do 5 launches.', 'Whistle, GO'],
+    ['Beat the Boss', 'Dad is the Boss and calls a number from 1 to 5. He does that many quick bursts to the dummy, back to stance each time, and tries to beat the Boss clock.', 'Fast and clean'],
+    ['Stand-up races', 'Start sitting, on knees, or belly-down on the mat. At GO, pop up and be first to the dummy. Mix up the starts so he never knows which one is next.', 'Pop up, go first'],
+    ['Fake-out listening', 'Dad says GO or a trick word like GOAT or NO. He only moves on a real GO. Trains listening and a fast, sure start, with no half-moves.', 'Real GO only'],
+    ['Calm hold', 'Using a position his coach has taught, hold steady on the dummy while Dad counts to 10. Slow breaths out. Trains staying calm under pressure. Keep it gentle.', 'Slow breath, stay calm'],
+    ['Mantra start', 'He says his mantra out loud, then goes first to the dummy before the last word fades. Words first, then action, just like on the mat.', 'Say it, then go']
   ] },
   { id: 'games', name: 'Stance games', items: [
     ['Freeze', 'He moves around. On "freeze," he holds his lowest, best stance. Lowest wins.'],

@@ -8,8 +8,8 @@ const KEY = 'wrestlerQuest.v1';
 function defaults() {
   return {
     name: '', hero: { c: 0, g: 1 }, xp: 0, streak: 0, bestStreak: 0, last: '',
-    done: {}, practiced: {}, perfectDays: {}, badges: {}, skills: {}, skillXp: {}, mute: false, mantra: 'GO FIRST!',
-    stats: { quests: 0, go: 0, respect: 0, boss: 0, perfect: 0, loadouts: 0, sessions: 0, dummy: 0, bestReact: null, bestKm: 0, bestRespawn: null }
+    done: {}, practiced: {}, perfectDays: {}, badges: {}, skills: {}, skillXp: {}, mute: false, mantra: 'GO FIRST!', fish: {}, fishSeen: [],
+    stats: { quests: 0, go: 0, respect: 0, boss: 0, perfect: 0, loadouts: 0, sessions: 0, dummy: 0, bestReact: null, bestKm: 0, bestRespawn: null, catches: 0, bestFish: -1 }
   };
 }
 function load() {
@@ -106,7 +106,10 @@ const BADGES = [
   { id: 'sess1', n: 'First session', d: 'Finish a drill session.', t: () => S.stats.sessions >= 1 },
   { id: 'sess10', n: '10 sessions', d: 'Finish 10 drill sessions.', t: () => S.stats.sessions >= 10 },
   { id: 'dummy', n: 'Dummy day', d: 'Finish a Dummy session.', t: () => S.stats.dummy >= 1 },
-  { id: 'skills5', n: 'Skill builder', d: 'Check off 5 skills.', t: () => Object.keys(S.skills).length >= 5 }
+  { id: 'skills5', n: 'Skill builder', d: 'Check off 5 skills.', t: () => Object.keys(S.skills).length >= 5 },
+  { id: 'fish1', n: 'First catch', d: 'Catch a fish in Lucky Lake.', t: () => S.stats.catches >= 1 },
+  { id: 'fishS', n: 'Lake legend', d: 'Catch an S class fish.', t: () => S.stats.bestFish >= 5 },
+  { id: 'tackle', n: 'Full tackle box', d: 'Catch all ' + FISH.length + ' kinds of fish.', t: () => Object.keys(S.fish).length >= FISH.length }
 ];
 function checkBadges() {
   BADGES.forEach(b => {
@@ -556,6 +559,134 @@ GAMES.matchday = function (body, done) {
   }, 'Load up');
 };
 
+
+/* Lucky Lake: answer a wrestling-mindset question, then cast. Quick hooks and good answers bring rarer fish. */
+const FISH_SVG = (color, glow) => '<svg viewBox="0 0 120 70" width="150" height="88" aria-hidden="true" focusable="false"' + (glow ? ' class="glow"' : '') + '><path d="M8 35 L30 14 L30 56 Z" fill="' + color + '" opacity=".75"/><ellipse cx="68" cy="35" rx="42" ry="24" fill="' + color + '" stroke="#14183a" stroke-width="3"/><path d="M58 12 Q70 2 82 12" fill="none" stroke="#14183a" stroke-width="3" stroke-linecap="round"/><circle cx="88" cy="29" r="5" fill="#fff" stroke="#14183a" stroke-width="2"/><circle cx="89" cy="29" r="2" fill="#14183a"/><path d="M98 42 Q104 46 100 50" fill="none" stroke="#14183a" stroke-width="2.5" stroke-linecap="round"/></svg>';
+const LAKE_SVG = '<svg viewBox="0 0 300 120" width="100%" height="120" aria-hidden="true" focusable="false"><rect width="300" height="120" rx="16" fill="#0f7fae"/><path d="M0 40 Q37 28 75 40 T150 40 T225 40 T300 40 V120 H0Z" fill="#35c8ff" opacity=".55"/><path d="M0 70 Q37 58 75 70 T150 70 T225 70 T300 70 V120 H0Z" fill="#0f7fae" opacity=".7"/></svg>';
+function classOf(k) { return FISH_CLASSES.find(c => c.k === k); }
+function classIdx(k) { return FISH_CLASSES.findIndex(c => c.k === k); }
+function pickFish(luck) {
+  const ws = FISH_CLASSES.map((c, i) => c.w * (1 + luck * 0.35 * i));
+  let r = Math.random() * ws.reduce((a, b) => a + b, 0), idx = 0;
+  while (idx < ws.length - 1 && r >= ws[idx]) { r -= ws[idx]; idx++; }
+  const pool = FISH.filter(f => f.c === FISH_CLASSES[idx].k);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function pickQuestions(n) {
+  const seen = S.fishSeen || [];
+  const all = FISH_QS.map((_, i) => i);
+  const fresh = shuffledRand(all.filter(i => seen.indexOf(i) < 0));
+  const stale = shuffledRand(all.filter(i => seen.indexOf(i) >= 0));
+  const picks = fresh.concat(stale).slice(0, n);
+  S.fishSeen = seen.concat(picks).slice(-Math.min(FISH_QS.length - n, 60));
+  return picks.map(i => FISH_QS[i]);
+}
+function sfx(freq, ms) { if (!S.mute) beep(freq, ms); }
+
+GAMES.fishing = function (body, done) {
+  const rounds = pickQuestions(8);
+  let i = 0, streak = 0, firstTry = 0, score = 0, best = -1;
+  const caught = [];
+  function question() {
+    body.textContent = '';
+    const q = rounds[i];
+    let locked = false, missed = false;
+    const fb = h('p', { class: 'fb', role: 'status' });
+    const wrap = h('div', { class: 'choices' });
+    shuffledRand([{ t: q.p, ok: true }, { t: q.x[0] }, { t: q.x[1] }]).forEach(o => {
+      const b = h('button', { class: 'choice', type: 'button' }, o.t);
+      b.addEventListener('click', () => {
+        if (locked) return;
+        if (o.ok) {
+          locked = true; b.classList.add('good');
+          if (!missed) { firstTry++; streak++; } else streak = 0;
+          fb.textContent = q.why;
+          sfx(660, 90);
+          later(() => cast(!missed), 1700);
+        } else {
+          missed = true; b.classList.add('bad'); b.disabled = true;
+          fb.textContent = 'Not that one. Think about moving first, staying calm, and being a good sport.';
+        }
+      });
+      wrap.append(b);
+    });
+    body.append(h('div', { class: 'round' }, 'Cast ' + (i + 1) + ' of ' + rounds.length + ' \u00b7 Score ' + score),
+      h('p', { class: 'ask' }, 'Pick the best answer to earn a cast.'),
+      h('div', { class: 'worry fishq' }, h('small', null, 'Scenario'), h('p', null, q.q)), wrap, fb);
+  }
+  function cast(clean) {
+    body.textContent = '';
+    const lake = h('div', { class: 'lake' });
+    lake.innerHTML = LAKE_SVG;
+    const bob = h('div', { class: 'bobber' });
+    lake.append(bob);
+    const status = h('div', { class: 'cast-s', role: 'status' }, 'Line is out. Wait for the splash...');
+    const slot = h('div');
+    body.append(h('div', { class: 'round' }, 'Cast ' + (i + 1) + ' of ' + rounds.length), lake, status, slot);
+    let state = 'wait', t0 = 0, auto = null;
+    const hook = btn('Wait for it...', () => {
+      if (state === 'wait') {
+        status.textContent = 'Too early! Wait for the splash.';
+        hook.disabled = true;
+        later(() => { hook.disabled = false; status.textContent = 'Line is out. Wait for the splash...'; }, 700);
+        return;
+      }
+      if (state !== 'bite') return;
+      state = 'caught';
+      if (auto) clearTimeout(auto);
+      reel(Math.round(performance.now() - t0), clean);
+    }, 'sky', 'xl');
+    slot.append(hook);
+    later(() => {
+      state = 'bite'; t0 = performance.now();
+      lake.classList.add('bite'); bob.classList.add('dip');
+      status.textContent = 'SPLASH! Hook it now!';
+      hook.textContent = 'HOOK IT!';
+      hook.setAttribute('data-c', 'orange');
+      sfx(880, 120);
+      auto = later(() => { if (state === 'bite') { state = 'caught'; reel(3000, clean); } }, 3000);
+    }, 1000 + Math.random() * 1400);
+  }
+  function reel(ms, clean) {
+    const luck = (clean ? 1 : 0) + (ms < 500 ? 2 : ms < 800 ? 1 : 0) + (streak >= 3 ? 1 : 0);
+    const f = pickFish(luck), c = classOf(f.c), ci = classIdx(f.c);
+    const isNew = !S.fish[f.id];
+    S.fish[f.id] = (S.fish[f.id] || 0) + 1;
+    S.stats.catches++;
+    if (ci > S.stats.bestFish) S.stats.bestFish = ci;
+    if (ci > best) best = ci;
+    score += c.value;
+    caught.push(f);
+    checkBadges(); save();
+    [440, 550, 660, 880, 990, 1320].slice(0, ci + 1).forEach((fr, k) => later(() => sfx(fr, 110), k * 110));
+    body.textContent = '';
+    const card = h('div', { class: 'catch', style: 'border-color:' + c.color + ';--cc:' + c.color });
+    const img = h('div', { class: 'fish-img' });
+    img.innerHTML = FISH_SVG(c.color, ci >= 4);
+    card.append(h('div', { class: 'cls', style: 'background:' + c.color }, c.k),
+      img, h('h2', null, f.n),
+      h('p', { class: 'cls-n' }, c.name + (f.c === 'S' ? ' \u00b7 LEGENDARY!' : '') + ' \u00b7 +' + c.value + ' points'));
+    if (isNew) card.append(h('p', { class: 'newtag' }, 'NEW for your tackle box!'));
+    const tips = [];
+    if (clean) tips.push('great answer'); if (ms < 500) tips.push('lightning hook'); else if (ms < 800) tips.push('quick hook');
+    body.append(h('div', { class: 'round' }, 'Cast ' + (i + 1) + ' of ' + rounds.length + ' \u00b7 Score ' + score),
+      card, h('p', { class: 'hint' }, ms >= 3000 ? 'Hook faster next time for better luck.' : (tips.length ? 'Luck boost: ' + tips.join(', ') + '.' : 'Answer right the first time and hook fast for more luck.')));
+    body.append(btn(i + 1 >= rounds.length ? 'See my haul' : 'Next question', () => {
+      i++;
+      if (i >= rounds.length) finish(); else question();
+    }, 'orange'));
+  }
+  function finish() {
+    const counts = FISH_CLASSES.map(c => caught.filter(f => f.c === c.k).length);
+    const top = best >= 0 ? FISH_CLASSES[best].name : '';
+    done({ headline: 'Haul: ' + score + ' points',
+      lines: ['You caught ' + caught.length + ' fish. Best catch: ' + top + '.',
+        FISH_CLASSES.map((c, k) => counts[k] ? counts[k] + ' ' + c.k : '').filter(Boolean).join('  \u00b7  '),
+        firstTry + ' of ' + rounds.length + ' right on the first try. Check your tackle box in Trophies.'] });
+  }
+  intro(body, 'Lucky Lake', 'Answer a wrestling question. A good answer lets you cast. When you hear the splash, tap fast to hook a fish. Quick hands and smart answers catch rarer fish, from F class all the way up to S class.', question, 'Start fishing');
+};
+
 /* ---------- running games and finish screen ---------- */
 function runGame(body, id, mission) {
   clearTimers();
@@ -627,7 +758,8 @@ const TRAIN = [
   { id: 'thoughtswap', cat: 'brain', t: 'Thought Swap', d: 'Turn worry thoughts into power thoughts.' },
   { id: 'mindmovie', cat: 'brain', t: 'Mind Movie', d: 'Picture yourself moving first.' },
   { id: 'respawn', cat: 'reset', t: 'Respawn', d: 'Bounce back from a bad moment, fast.' },
-  { id: 'mantra', cat: 'respect', t: 'Mantra Forge', d: 'Pick or write your power words.' }
+  { id: 'mantra', cat: 'respect', t: 'Mantra Forge', d: 'Pick or write your power words.' },
+  { id: 'fishing', cat: 'brain', t: 'Lucky Lake', d: 'Answer wrestling questions, then fish. Rare fish for quick hands.' }
 ];
 function viewTrain() {
   const wrap = h('section', { class: 'view' },
@@ -663,6 +795,7 @@ function viewTrophies() {
       stat(st.bestRespawn != null ? st.bestRespawn.toFixed(1) + ' s' : '-', 'Best respawn'),
       stat(st.perfect, 'Perfect days'), stat(st.loadouts, 'Loadouts done'),
       stat(st.sessions, 'Drill sessions'), stat(Object.keys(S.skills).length + ' / ' + SKILL_CHECKS.length, 'Skills checked'),
+      stat(st.catches, 'Fish caught'), stat(st.bestFish >= 0 ? FISH_CLASSES[st.bestFish].k + ' class' : '-', 'Best catch'),
       stat(Object.keys(S.badges).length + ' / ' + BADGES.length, 'Badges')));
   const grid = h('div', { class: 'badges' });
   BADGES.forEach(b => {
@@ -670,6 +803,17 @@ function viewTrophies() {
     grid.append(h('div', { class: 'badge' + (got ? '' : ' locked') }, icon(got ? 'trophy' : 'lock'), h('b', null, b.n), h('span', null, b.d)));
   });
   wrap.append(grid);
+  wrap.append(h('div', { class: 'view-head', style: 'margin-top:22px' }, h('h1', null, 'Tackle box'),
+    h('p', { class: 'sub' }, Object.keys(S.fish).length + ' of ' + FISH.length + ' kinds caught')));
+  const box = h('div', { class: 'tackle' });
+  FISH.forEach(f => {
+    const c = classOf(f.c), n = S.fish[f.id] || 0;
+    const tile = h('div', { class: 'tile' + (n ? '' : ' locked'), style: n ? 'border-color:' + c.color : '' },
+      h('span', { class: 'cls sm', style: 'background:' + (n ? c.color : '#3b4690') }, f.c),
+      h('b', null, n ? f.n : '???'), h('span', { class: 'cnt' }, n ? 'x' + n : c.name));
+    box.append(tile);
+  });
+  wrap.append(box);
   return wrap;
 }
 
@@ -921,7 +1065,7 @@ function runSession(body, id) {
   function end() {
     releaseAwake();
     const res = practiceXP('session-' + id, 20);
-    if (res) { S.stats.sessions++; if (id === 'dummy') S.stats.dummy++; checkBadges(); save(); render(); }
+    if (res) { S.stats.sessions++; if (id === 'dummy' || id === 'dummy2') S.stats.dummy++; checkBadges(); save(); render(); }
     finishScreen(body, { headline: 'Session complete!', lines: [ses.title + ' is done. Hips down, and hunt the first move.'] }, res, null);
     flushLevel();
   }
